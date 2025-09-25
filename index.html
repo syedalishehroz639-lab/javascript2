@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Dino Adventure - With Clouds Only</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: linear-gradient(135deg, #47494f 0%, #807e7ee4 100%);
+      font-family: 'Arial', sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    .game-container {
+      position: relative;
+      width: 100%;
+      max-width: 700px;
+      height: 350px;
+      border: 3px solid #2c3e50;
+      background: linear-gradient(to bottom, #424242 0%, #7cd4b3 70%, #212b21 100%);
+      border-radius: 15px;
+      overflow: hidden;
+      box-shadow: 0 0 30px rgba(0,0,0,0.5);
+    }
+
+    .ground {
+      position: absolute;
+      bottom: 0;
+      width: 100%;
+      height: 25px;
+      background: linear-gradient(to right, #8B4513, #A0522D);
+      border-top: 3px solid #176a27;
+    }
+
+    .dino {
+      position: absolute;
+      bottom: 25px;
+      left: 50px;
+      width: 40px;
+      height: 55px;
+      font-size: 40px;
+      transform: scaleX(-1);
+      color: black;
+    }
+
+    .jump { animation: jump 0.7s ease-out; }
+
+    @keyframes jump {
+      0%   { bottom: 25px; }
+      50%  { bottom: 170px; }
+      100% { bottom: 25px; }
+    }
+
+    /* 🌵 cactus obstacle */
+    .obstacle {
+      position: absolute;
+      bottom: 25px;
+      left: 100%;
+      font-size: 30px;
+      animation: moveObstacle 4s linear forwards;
+    }
+
+    @keyframes moveObstacle {
+      0% { left: 100%; }
+      100% { left: -50px; }
+    }
+
+    /* ☁️ Clouds */
+    .cloud {
+      position: absolute;
+      left: 100%;
+      font-size: 30px;
+      animation: moveCloud 20s linear forwards;
+    }
+
+    @keyframes moveCloud {
+      0% { left: 100%; }
+      100% { left: -60px; }
+    }
+
+    .hud {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      background: rgba(180, 173, 173, 0.8);
+      padding: 8px 15px;
+      border-radius: 8px;
+      font-size: 1rem;
+      border: 2px solid #4ECDC4;
+      font-family: Georgia, 'Times New Roman', Times, serif;
+    }
+
+    .game-over {
+      position: absolute;
+      top: 40%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background: rgba(0,0,0,0.9);
+      padding: 25px;
+      border-radius: 12px;
+      text-align: center;
+      display: none;
+      border: 3px solid #000000;
+      color: white;
+    }
+
+    .restart-btn {
+      margin-top: 12px;
+      padding: 8px 16px;
+      font-size: 1rem;
+      background: #4ECDC4;
+      color: white;
+      border: none;
+      border-radius: 15px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="game-container">
+    <div class="hud">
+      <div>Score: <span id="score">0</span></div>
+      <div>High Score: <span id="highScore">0</span></div>
+    </div>
+
+    <div class="dino" id="dino">🦖</div>
+
+    <div class="ground"></div>
+
+    <div class="game-over" id="gameOver">
+      <h2>Game Over!</h2>
+      <div>
+        Final Score: <span id="finalScore">0</span>
+      </div>
+      <button class="restart-btn" id="restartBtn">Play Again</button>
+    </div>
+  </div>
+
+  <script>
+    const dino = document.getElementById('dino');
+    const scoreEl = document.getElementById('score');
+    const highScoreEl = document.getElementById('highScore');
+    const gameOverScreen = document.getElementById('gameOver');
+    const finalScoreEl = document.getElementById('finalScore');
+    const restartBtn = document.getElementById('restartBtn');
+    const gameContainer = document.querySelector('.game-container');
+
+    let score = 0;
+    let highScore = parseInt(localStorage.getItem('dinoHighScore')) || 0;
+    let isGameOver = false;
+    let gameLoop;
+    let obstacleInterval;
+    let cloudInterval;
+
+    highScoreEl.textContent = highScore;
+
+    function jump() {
+      if (!dino.classList.contains('jump')) {
+        dino.classList.add('jump');
+        setTimeout(() => dino.classList.remove('jump'), 700);
+      }
+    }
+
+    function createObstacle() {
+      const obstacle = document.createElement('div');
+      obstacle.className = 'obstacle';
+      obstacle.textContent = "🌵"; 
+      gameContainer.appendChild(obstacle);
+
+      obstacle.addEventListener("animationend", () => {
+        if (obstacle.parentNode && !isGameOver) {
+          obstacle.remove();
+          score += 10;
+          updateScore();
+        }
+      });
+
+      const checkCollision = setInterval(() => {
+        if (isGameOver || !obstacle.parentNode) {
+          clearInterval(checkCollision);
+          return;
+        }
+
+        const dinoRect = dino.getBoundingClientRect();
+        const obsRect = obstacle.getBoundingClientRect();
+
+        if (
+          dinoRect.right - 10 > obsRect.left &&
+          dinoRect.left + 10 < obsRect.right &&
+          dinoRect.bottom > obsRect.top + 15
+        ) {
+          endGame();
+          clearInterval(checkCollision);
+        }
+      }, 20);
+    }
+
+    function createCloud() {
+      const cloud = document.createElement('div');
+      cloud.className = 'cloud';
+      cloud.textContent = "☁️";
+      cloud.style.top = Math.random() * 80 + "px";
+      gameContainer.appendChild(cloud);
+
+      cloud.addEventListener("animationend", () => {
+        if (cloud.parentNode) cloud.remove();
+      });
+    }
+
+    function updateScore() {
+      scoreEl.textContent = score;
+      if (score > highScore) {
+        highScore = score;
+        localStorage.setItem('dinoHighScore', highScore);
+        highScoreEl.textContent = highScore;
+      }
+    }
+
+    function startGame() {
+      score = 0;
+      isGameOver = false;
+      gameOverScreen.style.display = 'none';
+      updateScore();
+
+      document.querySelectorAll('.obstacle, .cloud').forEach(el => el.remove());
+
+      gameLoop = setInterval(() => {
+        if (!isGameOver) {
+          score++;
+          updateScore();
+        }
+      }, 500);
+
+      obstacleInterval = setInterval(() => {
+        if (!isGameOver) createObstacle();
+      }, 2000);
+
+      // Clouds: create first cloud immediately
+      createCloud();
+
+      // Clouds every 2-5 sec randomly
+      cloudInterval = setInterval(() => {
+        if (!isGameOver) createCloud();
+      }, Math.random() * 3000 + 2000);
+    }
+
+    function endGame() {
+      isGameOver = true;
+      clearInterval(gameLoop);
+      clearInterval(obstacleInterval);
+      clearInterval(cloudInterval);
+
+      document.querySelectorAll('.obstacle, .cloud').forEach(el => {
+        el.style.animationPlayState = 'paused';
+      });
+
+      finalScoreEl.textContent = score;
+      gameOverScreen.style.display = 'block';
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.code === 'Space') {
+        if (isGameOver) {
+          startGame();
+        } else {
+          jump();
+        }
+      }
+    });
+
+    restartBtn.addEventListener('click', startGame);
+
+    startGame();
+  </script>
+</body>
+</html>
